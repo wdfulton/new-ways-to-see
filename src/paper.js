@@ -1,4 +1,5 @@
 const KERNEL = 73
+const TOUCH_KERNEL = 91
 const CEIL = 168
 const INV_CEIL = 1 / CEIL
 const COLS = 140
@@ -29,6 +30,8 @@ let image
 let cols
 let rows
 let kernel
+let touchKernel
+let useTouch = false
 let grain
 let tile
 let pattern
@@ -48,6 +51,7 @@ function arm() {
   if (!stage) return
   document.documentElement.classList.add('is-paper')
   kernel = makeKernel(KERNEL)
+  touchKernel = scaleKernel(kernel, KERNEL, TOUCH_KERNEL)
   grain = makeGrain(4096)
   tile = grainTile(grain)
 
@@ -150,6 +154,7 @@ function onDown(event) {
   if (touchId !== -1) return
   if (interactive(event.target)) return
   touchId = event.pointerId
+  useTouch = true
   place(event, true)
   brush.join = true
   wake()
@@ -160,8 +165,11 @@ function onMove(event) {
   const type = event.pointerType
   if (type === 'touch') {
     if (event.pointerId !== touchId) return
+    useTouch = true
   } else if (type && type !== 'mouse' && type !== 'pen') {
     return
+  } else {
+    useTouch = false
   }
   place(event, !brush.join)
   brush.join = true
@@ -280,18 +288,20 @@ function stroke(x0, y0, x1, y1, dt) {
 }
 
 function stamp(x, y, amount) {
-  const half = KERNEL >> 1
+  const source = useTouch ? touchKernel : kernel
+  const size = useTouch ? TOUCH_KERNEL : KERNEL
+  const half = size >> 1
   const x0 = Math.round(x) - half
   const y0 = Math.round(y) - half
-  for (let ky = 0; ky < KERNEL; ky += 1) {
+  for (let ky = 0; ky < size; ky += 1) {
     const py = y0 + ky
     if (py < 0 || py >= rows) continue
     const row = py * cols
-    const krow = ky * KERNEL
-    for (let kx = 0; kx < KERNEL; kx += 1) {
+    const krow = ky * size
+    for (let kx = 0; kx < size; kx += 1) {
       const px = x0 + kx
       if (px < 0 || px >= cols) continue
-      const add = kernel[krow + kx] * amount
+      const add = source[krow + kx] * amount
       if (add < 0.15) continue
       const i = row + px
       const next = exp[i] + add
@@ -349,6 +359,31 @@ function blit() {
   view.fillRect(0, 0, canvas.width, canvas.height)
   view.globalAlpha = 1
   view.globalCompositeOperation = 'source-over'
+}
+
+function scaleKernel(source, from, to) {
+  const out = new Float32Array(to * to)
+  const span = (from - 1) / (to - 1)
+  for (let y = 0; y < to; y += 1) {
+    const sy = y * span
+    const y0 = sy | 0
+    const y1 = y0 + 1 < from ? y0 + 1 : y0
+    const fy = sy - y0
+    for (let x = 0; x < to; x += 1) {
+      const sx = x * span
+      const x0 = sx | 0
+      const x1 = x0 + 1 < from ? x0 + 1 : x0
+      const fx = sx - x0
+      const row0 = y0 * from
+      const row1 = y1 * from
+      out[y * to + x] =
+        source[row0 + x0] * (1 - fx) * (1 - fy) +
+        source[row0 + x1] * fx * (1 - fy) +
+        source[row1 + x0] * (1 - fx) * fy +
+        source[row1 + x1] * fx * fy
+    }
+  }
+  return out
 }
 
 function makeKernel(size) {
