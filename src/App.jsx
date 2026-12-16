@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from 'react'
 import { playOpening } from './opening.js'
 import { mountLetters } from './letters.js'
 import { mountPaper } from './paper.js'
+import { mountMobileType } from './mobileType.js'
 
 function Mark() {
   const rays = []
@@ -73,6 +74,7 @@ export default function App() {
   const statusRef = useRef(null)
 
   useLayoutEffect(() => {
+    const cancelType = mountMobileType()
     const cancelOpening = playOpening()
     const cancelLetters = mountLetters()
     const cancelPaper = mountPaper()
@@ -142,6 +144,7 @@ export default function App() {
     }
 
     return () => {
+      cancelType()
       cancelOpening()
       cancelLetters()
       cancelPaper()
