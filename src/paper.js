@@ -1,5 +1,6 @@
 const KERNEL = 73
 const TOUCH_KERNEL = 91
+const PHONE_TOUCH_KERNEL = 105
 const CEIL = 168
 const INV_CEIL = 1 / CEIL
 const COLS = 140
@@ -31,7 +32,9 @@ let cols
 let rows
 let kernel
 let touchKernel
+let phoneTouchKernel
 let useTouch = false
+let phone = false
 let grain
 let tile
 let pattern
@@ -52,6 +55,7 @@ function arm() {
   document.documentElement.classList.add('is-paper')
   kernel = makeKernel(KERNEL)
   touchKernel = scaleKernel(kernel, KERNEL, TOUCH_KERNEL)
+  phoneTouchKernel = scaleKernel(kernel, KERNEL, PHONE_TOUCH_KERNEL)
   grain = makeGrain(4096)
   tile = grainTile(grain)
 
@@ -94,6 +98,10 @@ function disarm() {
 
 function fit() {
   if (!canvas || !view) return
+  const visual = window.visualViewport?.width
+  const layout = document.documentElement.clientWidth
+  const viewport = Math.min(window.innerWidth || Infinity, visual || Infinity, layout || Infinity)
+  phone = viewport <= 760 || window.matchMedia('(max-width: 760px)').matches
   const rect = canvas.parentElement.getBoundingClientRect()
   bounds = rect
   const width = Math.max(1, Math.round(rect.width))
@@ -288,8 +296,17 @@ function stroke(x0, y0, x1, y1, dt) {
 }
 
 function stamp(x, y, amount) {
-  const source = useTouch ? touchKernel : kernel
-  const size = useTouch ? TOUCH_KERNEL : KERNEL
+  let source = kernel
+  let size = KERNEL
+  if (useTouch) {
+    if (phone) {
+      source = phoneTouchKernel
+      size = PHONE_TOUCH_KERNEL
+    } else {
+      source = touchKernel
+      size = TOUCH_KERNEL
+    }
+  }
   const half = size >> 1
   const x0 = Math.round(x) - half
   const y0 = Math.round(y) - half
@@ -342,6 +359,7 @@ function write(data, i, value, top) {
     alpha = alphaFull * REST + (alpha - alphaFull * REST) * fade
   }
   alpha *= 0.85
+  if (phone && useTouch) alpha *= 1.05
   data[p] = 35 + tone * 66
   data[p + 1] = 33 + tone * 60
   data[p + 2] = 30 + tone * 54
