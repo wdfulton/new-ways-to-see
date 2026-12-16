@@ -1,6 +1,8 @@
-const KERNEL = 64
+const KERNEL = 92
 const CEIL = 168
 const COLS = 176
+const GAIN = 1.125
+const REST = 0.08
 
 export function mountPaper() {
   const flag = new URLSearchParams(window.location.search).get('paper')
@@ -18,6 +20,7 @@ let view
 let field
 let fieldCtx
 let exp
+let peak
 let image
 let cols
 let rows
@@ -88,6 +91,7 @@ function fit() {
     cols = nextCols
     rows = nextRows
     exp = new Float32Array(cols * rows)
+    peak = new Float32Array(cols * rows)
     field.width = cols
     field.height = rows
     image = fieldCtx.createImageData(cols, rows)
@@ -133,22 +137,22 @@ function tick() {
   const held = pointer.on && now - lastMove < 80
   if (held) expose(pointer.x, pointer.y, dt)
 
-  let max = 0
+  let fading = false
   const decay = Math.exp(-dt / 2100)
   const linger = Math.exp(-dt / 3200)
   for (let i = 0; i < exp.length; i += 1) {
     const v = exp[i]
-    if (v < 0.35) {
-      exp[i] = 0
-      continue
-    }
-    const next = v * ((grain[i & 4095] > 168) ? linger : decay)
+    const base = peak[i] * REST
+    if (v <= base) continue
+    const rate = grain[i & 4095] > 168 ? linger : decay
+    let next = base + (v - base) * rate
+    if (next - base < 0.45) next = base
+    else fading = true
     exp[i] = next
-    if (next > max) max = next
   }
 
   paint()
-  raf = max > 0.8 || held ? requestAnimationFrame(tick) : 0
+  raf = fading || held ? requestAnimationFrame(tick) : 0
 }
 
 function expose(x, y, dt) {
@@ -189,7 +193,9 @@ function stamp(x, y, amount) {
       if (add < 0.15) continue
       const i = row + px
       const next = exp[i] + add
-      exp[i] = next > CEIL ? CEIL : next
+      const capped = next > CEIL ? CEIL : next
+      exp[i] = capped
+      if (capped > peak[i]) peak[i] = capped
     }
   }
 }
@@ -204,11 +210,25 @@ function paint() {
       continue
     }
     const speck = grain[(i * 17) & 4095] / 255
-    const tone = Math.min(1, (e / CEIL) * (0.92 + speck * 0.14))
+    const mix = (0.92 + speck * 0.14) * GAIN
+    const toneOf = (value) => Math.min(1, (value / CEIL) * mix)
+    const toneLive = toneOf(e)
+    let tone = toneLive
+    let alpha = Math.min(232, 58 + toneLive * 156)
+    const top = peak[i]
+    if (top > e + 0.2) {
+      const toneFull = toneOf(top)
+      const alphaFull = Math.min(232, 58 + toneFull * 156)
+      const span = top * (1 - REST)
+      const fade = span > 0 ? Math.min(1, Math.max(0, (e - top * REST) / span)) : 0
+      const wake = fade * fade * fade
+      tone = toneFull + (toneLive - toneFull) * wake
+      alpha = alphaFull * REST + (alpha - alphaFull * REST) * wake
+    }
     data[p] = 36 + tone * 74
     data[p + 1] = 32 + tone * 62
     data[p + 2] = 26 + tone * 46
-    data[p + 3] = Math.min(232, 58 + tone * 156)
+    data[p + 3] = alpha
   }
   fieldCtx.putImageData(image, 0, 0)
   view.clearRect(0, 0, canvas.width, canvas.height)
@@ -232,7 +252,7 @@ function makeKernel(size) {
     for (let x = 0; x < size; x += 1) {
       const dx = (x - c) / c
       const dy = (y - c) / c
-      const broad = Math.exp(-(dx * dx * 0.85 + dy * dy * 1.15) * 1.7)
+      const broad = Math.exp(-(dx * dx * 0.85 + dy * dy * 1.15) * 1.28)
       const lobe = Math.exp(-((dx - 0.16) ** 2 * 1.3 + (dy + 0.1) ** 2) * 3.4) * 0.42
       const wisp = Math.exp(-((dx + 0.2) ** 2 + (dy - 0.14) ** 2 * 1.6) * 2.6) * 0.22
       const edge = Math.max(0, 1 - Math.hypot(dx, dy))
