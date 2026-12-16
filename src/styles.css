@@ -497,7 +497,7 @@ html.is-cast .stage canvas {
   transition: none;
 }
 
-html.is-opening:not(.is-cast) .stage canvas { opacity: 0; }
+html.is-opening:not(.is-cast) .stage canvas:not(.paper) { opacity: 0; }
 
 html.is-cast .stage canvas { opacity: 1; }
 

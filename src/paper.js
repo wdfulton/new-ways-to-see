@@ -7,22 +7,8 @@ export function mountPaper() {
   if (flag === '0' || flag === 'off') return () => {}
   if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return () => {}
 
-  const root = document.documentElement
-  let disposed = false
-  let armed = false
-
-  const start = () => {
-    if (disposed || armed) return
-    armed = true
-    arm()
-  }
-
-  if (window.__helioOpenDone || !root.classList.contains('is-opening')) start()
-  else window.addEventListener('helio-open-done', start, { once: true })
-
+  arm()
   return () => {
-    disposed = true
-    window.removeEventListener('helio-open-done', start)
     disarm()
   }
 }
