@@ -202,7 +202,6 @@ html.is-paper canvas.paper {
   white-space: nowrap;
 }
 
-html[data-view="loading"] .status,
 html[data-view="fallback"] .status { display: block; }
 
 .leaders {
