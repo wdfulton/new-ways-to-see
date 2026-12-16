@@ -9,6 +9,14 @@ import { bindLeaders, moveLeader, releaseLeaders } from '../strings.js'
 const DEG = Math.PI / 180
 const MAX_YAW = params.maxYaw * DEG
 const MAX_PITCH = params.maxPitch * DEG
+const PHONE_SCALE = 0.65
+
+function isPhone() {
+  const visual = window.visualViewport?.width
+  const layout = document.documentElement.clientWidth
+  const width = Math.min(window.innerWidth || Infinity, visual || Infinity, layout || Infinity)
+  return width <= 760 || window.matchMedia('(max-width: 760px)').matches
+}
 
 function nextFrame() {
   return new Promise((resolve) => {
@@ -135,8 +143,10 @@ export function mountSculpture({
   }
 
   function frameCamera() {
-    const width = window.innerWidth
-    const height = Math.max(window.innerHeight, 1)
+    const phone = isPhone()
+    const box = phone ? canvas.getBoundingClientRect() : null
+    const width = phone && box.width >= 1 ? box.width : window.innerWidth
+    const height = phone && box.height >= 1 ? box.height : Math.max(window.innerHeight, 1)
     const dprCap = finePointer ? 1.5 : 1
     const dpr = Math.min(window.devicePixelRatio || 1, dprCap)
     renderer.setPixelRatio(dpr)
@@ -150,19 +160,30 @@ export function mountSculpture({
     const byHeight = 1 / fill / span
     const byWidth = castWidth / fill / (span * camera.aspect)
     const distance = Math.max(byHeight, byWidth)
-    const phone = width <= 760
     camera.position.set(0, 0, distance)
     camera.lookAt(0, 0, 0)
     camera.updateMatrixWorld()
+
+    const scale = phone ? PHONE_SCALE : 1
+    pivot.scale.setScalar(scale)
     pivot.position.y = params.offsetY
-    if (phone) {
+    if (phone && box && box.height >= 1) {
       const intro = document.querySelector('.intro')
-      const target = intro ? intro.getBoundingClientRect().top : 0
-      if (target > 0) {
+      const brand = document.querySelector('.brand')
+      const introTop = intro ? intro.getBoundingClientRect().top - box.top - 56 : 0
+      if (introTop > 0) {
         const tan = span / 2
-        const viewZ = distance - castDepth / 2
-        const ndcY = 1 - (2 * target) / height
-        pivot.position.y = ndcY * viewZ * tan + 0.5
+        const viewZ = distance - (castDepth * scale) / 2
+        const ndcY = 1 - (2 * introTop) / height
+        let y = ndcY * viewZ * tan + 0.5 * scale
+        if (brand) {
+          const logoBottom = brand.getBoundingClientRect().bottom - box.top
+          const safeTop = logoBottom + 16
+          const safeNdc = 1 - (2 * safeTop) / height
+          const maxY = safeNdc * viewZ * tan - 0.5 * scale
+          if (y > maxY) y = maxY
+        }
+        pivot.position.y = y
       }
     }
 
@@ -424,6 +445,10 @@ export function mountSculpture({
 
   bindLeaders(leaders)
   window.addEventListener('resize', onResize)
+  window.visualViewport?.addEventListener('resize', onResize)
+  window.visualViewport?.addEventListener('scroll', onResize)
+  const viewObserver = new ResizeObserver(() => onResize())
+  viewObserver.observe(canvas)
   document.addEventListener('visibilitychange', onVisibility)
   window.addEventListener('pointermove', onMove, { passive: true, capture: true })
   window.addEventListener('mousemove', onMove, { passive: true, capture: true })
@@ -446,6 +471,9 @@ export function mountSculpture({
       running = false
       cancelAnimationFrame(raf)
       window.removeEventListener('resize', onResize)
+      window.visualViewport?.removeEventListener('resize', onResize)
+      window.visualViewport?.removeEventListener('scroll', onResize)
+      viewObserver.disconnect()
       window.removeEventListener('pointermove', onMove, true)
       window.removeEventListener('mousemove', onMove, true)
       document.removeEventListener('pointerout', onLeave, true)
