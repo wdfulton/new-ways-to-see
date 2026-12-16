@@ -72,6 +72,9 @@ uniform vec3 uKeyDir;
 uniform vec3 uFillDir;
 uniform vec3 uInk;
 uniform vec3 uPaper;
+uniform sampler2D uCover;
+uniform vec2 uResolution;
+uniform vec4 uCoverRect;
 
 float wrapLight(vec3 normal, vec3 lightDir, float wrapAmount) {
   return clamp((dot(normal, lightDir) + wrapAmount) / (1.0 + wrapAmount), 0.0, 1.0);
@@ -98,6 +101,13 @@ void main() {
   float ink = step(gate, density);
 
   fragColor = vec4(mix(uPaper, uInk, ink), 1.0);
+
+  vec2 screen = vec2(gl_FragCoord.x, uResolution.y - gl_FragCoord.y);
+  vec2 local = screen - uCoverRect.xy;
+  if (uCoverRect.z > 1.0 && local.x >= 0.0 && local.y >= 0.0 && local.x < uCoverRect.z && local.y < uCoverRect.w) {
+    float cover = texture(uCover, local / uCoverRect.zw).a;
+    fragColor.rgb = mix(fragColor.rgb, uInk, cover);
+  }
 }
 `
 
@@ -107,6 +117,11 @@ export function createHalftoneMaterial() {
   const paper = new THREE.Color(params.background)
   const key = normalize(params.keyDirection)
   const fill = normalize(params.fillDirection)
+
+  const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1)
+  blank.needsUpdate = true
+  blank.generateMipmaps = false
+  blank.colorSpace = THREE.NoColorSpace
 
   const uniforms = {
     uBayer: { value: bayer },
@@ -126,6 +141,9 @@ export function createHalftoneMaterial() {
     uFillDir: { value: new THREE.Vector3(fill[0], fill[1], fill[2]) },
     uInk: { value: ink },
     uPaper: { value: paper },
+    uCover: { value: blank },
+    uResolution: { value: new THREE.Vector2(1, 1) },
+    uCoverRect: { value: new THREE.Vector4(0, 0, 0, 0) },
   }
 
   const material = new THREE.ShaderMaterial({

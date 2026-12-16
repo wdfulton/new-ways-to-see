@@ -5,6 +5,7 @@ import { ARCHIVE_FACETS, params } from './params.js'
 import { createHalftoneMaterial, keyLightElevation } from './halftone.js'
 import { takeCast } from './prepare.js'
 import { bindLeaders, moveLeader, releaseLeaders } from '../strings.js'
+import { releaseOutline, syncOutline } from './outline.js'
 
 const DEG = Math.PI / 180
 const MAX_YAW = params.maxYaw * DEG
@@ -196,6 +197,7 @@ export function mountSculpture({
   function render() {
     updateLeaders()
     updateCompass()
+    if (material) syncOutline(renderer, material.uniforms)
     renderer.render(scene, camera)
   }
 
@@ -479,6 +481,7 @@ export function mountSculpture({
       document.removeEventListener('pointerout', onLeave, true)
       document.removeEventListener('visibilitychange', onVisibility)
       geometry?.dispose()
+      if (material) releaseOutline(material.uniforms)
       material?.dispose()
       bayer?.dispose()
       renderer?.dispose()
