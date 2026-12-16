@@ -4,7 +4,7 @@ const COLS = 176
 
 export function mountPaper() {
   const flag = new URLSearchParams(window.location.search).get('paper')
-  if (flag !== '1' && flag !== 'on') return () => {}
+  if (flag === '0' || flag === 'off') return () => {}
   if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return () => {}
 
   const root = document.documentElement
