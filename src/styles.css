@@ -414,7 +414,7 @@ html[data-view="fallback"] .leaders {
   .nav { padding: 16px 18px 0; }
   .headline-left { left: 16px; top: 20vh; }
   .headline-left { font-size: clamp(6.4rem, 34vw, 9.2rem); }
-  .headline-right { font-size: clamp(1.7rem, 8.2vw, 2.6rem); }
+  .headline-right { display: none; }
   .intro, .colophon { width: auto; }
   .colophon {
     left: auto;
