@@ -138,7 +138,7 @@ export default function App() {
       startSculpture()
     } else {
       window.addEventListener('helio-open-done', startSculpture, { once: true })
-      safety = window.setTimeout(startSculpture, 9000)
+      safety = window.setTimeout(startSculpture, 11500)
     }
 
     return () => {

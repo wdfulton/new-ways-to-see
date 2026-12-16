@@ -132,7 +132,7 @@
               window.__helioOpenDone = true
               window.dispatchEvent(new Event('helio-open-done'))
             }
-          }, 8000)
+          }, 10500)
         } catch (error) {}
       })()
     </script>
@@ -183,7 +183,7 @@
         var words = [].slice.call(opening.querySelectorAll('.opening-word'))
         var title = opening.querySelector('.opening-title')
         var RISE = 2460
-        var MOVE = 1360
+        var MOVE = 3000
         var fontReady = !(document.fonts && document.fonts.ready)
         var moves = null
         var riseFrom = 0
