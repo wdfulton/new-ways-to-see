@@ -4,17 +4,557 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#000000" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="preload" href="/fonts/fraunces-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <style>
+      @font-face {
+        font-family: "Fraunces Variable";
+        font-style: normal;
+        font-weight: 100 900;
+        font-display: swap;
+        src: url("/fonts/fraunces-latin.woff2") format("woff2");
+        unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+      }
+      @font-face {
+        font-family: "Fraunces Variable";
+        font-style: italic;
+        font-weight: 100 900;
+        font-display: swap;
+        src: url("/fonts/fraunces-latin-italic.woff2") format("woff2");
+        unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+      }
+      html { background: #000; color-scheme: dark; color: #f3ead7; }
+      body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+      #boot-brand, #boot-title { display: none; }
+      html.is-opening #boot-brand {
+        position: fixed;
+        z-index: 6;
+        top: 0;
+        left: 0;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 0;
+        padding: 22px 34px 0;
+        color: #f3ead7;
+        font-family: "Fraunces Variable", Palatino, "Palatino Linotype", "Times New Roman", serif;
+        font-size: 23px;
+        font-weight: 540;
+        letter-spacing: -0.034em;
+        font-variation-settings: "opsz" 60, "wght" 540, "SOFT" 12, "WONK" 0;
+        line-height: 1;
+      }
+      html.is-opening #boot-brand svg { width: 18px; height: 18px; display: block; }
+      html.is-opening #boot-brand circle,
+      html.is-opening #boot-brand line { fill: none; stroke: currentColor; stroke-width: 1.25; stroke-linecap: round; }
+      html.is-opening #boot-title {
+        position: fixed;
+        inset: 0;
+        z-index: 4;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0;
+        pointer-events: none;
+        color: #f3ead7;
+        font-family: "Fraunces Variable", Palatino, "Palatino Linotype", "Times New Roman", serif;
+        font-weight: 500;
+        font-variation-settings: "opsz" 144, "wght" 500, "SOFT" 8, "WONK" 0;
+        letter-spacing: -0.038em;
+        line-height: 1.15;
+      }
+      html.is-opening .opening-title {
+        display: flex;
+        align-items: baseline;
+        gap: 0.26em;
+        margin: 0;
+        white-space: nowrap;
+        font-size: clamp(2.7rem, 9vw, 10rem);
+        font-weight: 500;
+        letter-spacing: 0;
+        line-height: 0.72;
+      }
+      html.is-opening .opening-word {
+        position: relative;
+        display: inline-block;
+        flex: 0 0 auto;
+        line-height: 0.72;
+        transform: translate3d(0, 0.42em, 0);
+        will-change: transform;
+      }
+      html.is-opening .opening-letter {
+        position: relative;
+        display: inline-block;
+        line-height: 0.72;
+        vertical-align: baseline;
+      }
+      html.is-opening .opening-sizer { opacity: 0; }
+      html.is-opening .opening-slice {
+        position: absolute;
+        left: 0;
+        width: 100%;
+        overflow: hidden;
+        pointer-events: none;
+      }
+      html.is-opening .opening-slice-0 { top: 0; height: 54%; }
+      html.is-opening .opening-slice-1 { top: 46%; height: 54%; }
+      html.is-opening .opening-ink {
+        position: absolute;
+        left: 0;
+        top: 0;
+        display: block;
+        line-height: 0.72;
+        will-change: transform;
+      }
+      html.is-opening .opening-slice-1 .opening-ink { transform: translate3d(0, -46%, 0); }
+    </style>
     <meta
       name="description"
       content="Heliograph is a studio for photography, design, digital experiences and technology in the art world."
     />
     <title>Heliograph — Turn toward the light</title>
+    <script>
+      (function () {
+        try {
+          var seen = false
+          try { seen = sessionStorage.getItem('heliograph-sequence-8') === '1' } catch (error) {}
+          if (seen) return
+          document.documentElement.classList.add('is-opening')
+          window.setTimeout(function () {
+            var root = document.documentElement
+            if (root.classList.contains('is-placed')) return
+            root.classList.remove('is-opening', 'is-armed', 'is-settling', 'is-placed')
+            var opening = document.getElementById('boot-title')
+            var brand = document.getElementById('boot-brand')
+            if (opening) opening.remove()
+            if (brand) brand.remove()
+            if (!window.__helioOpenDone) {
+              window.__helioOpenDone = true
+              window.dispatchEvent(new Event('helio-open-done'))
+            }
+          }, 8000)
+        } catch (error) {}
+      })()
+    </script>
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='4' fill='none' stroke='%23f3ead7' stroke-width='1.6'/%3E%3Cpath stroke='%23f3ead7' stroke-width='1.6' d='M16 4v4M16 24v4M4 16h4M24 16h4M7.5 7.5l2.8 2.8M21.7 21.7l2.8 2.8M24.5 7.5l-2.8 2.8M10.3 21.7l-2.8 2.8'/%3E%3C/svg%3E"
     />
   </head>
   <body>
+    <p id="boot-brand">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="3.15" />
+        <g>
+          <line x1="18.1" y1="12" x2="21.4" y2="12" />
+          <line x1="16.313" y1="16.313" x2="18.647" y2="18.647" />
+          <line x1="12" y1="18.1" x2="12" y2="21.4" />
+          <line x1="7.687" y1="16.313" x2="5.353" y2="18.647" />
+          <line x1="5.9" y1="12" x2="2.6" y2="12" />
+          <line x1="7.687" y1="7.687" x2="5.353" y2="5.353" />
+          <line x1="12" y1="5.9" x2="12" y2="2.6" />
+          <line x1="16.313" y1="7.687" x2="18.647" y2="5.353" />
+        </g>
+      </svg>
+      Heliograph
+    </p>
+    <div id="boot-title" class="opening" aria-hidden="true">
+      <p class="opening-title">
+        <span class="opening-word">New</span>
+        <span class="opening-word">ways</span>
+        <span class="opening-word">to see</span>
+      </p>
+    </div>
+    <script>
+      (function () {
+        var root = document.documentElement
+        var opening = document.getElementById('boot-title')
+        var brand = document.getElementById('boot-brand')
+        if (!root.classList.contains('is-opening')) {
+          if (opening) opening.remove()
+          if (brand) brand.remove()
+          window.__helioOpenDone = true
+          return
+        }
+        if (!opening) return
+
+        try { sessionStorage.setItem('heliograph-sequence-8', '1') } catch (error) {}
+
+        var words = [].slice.call(opening.querySelectorAll('.opening-word'))
+        var title = opening.querySelector('.opening-title')
+        var RISE = 2460
+        var MOVE = 1360
+        var fontReady = !(document.fonts && document.fonts.ready)
+        var moves = null
+        var riseFrom = 0
+        var moveFrom = 0
+        var lift0 = 0
+        var chrome = null
+        var settling = false
+        var finished = false
+        var fitted = false
+        var raf = 0
+        var slices = []
+        var originals = []
+        var slicesSettled = false
+        var SLIDE = 1680
+        var BAND_DELAY = 70
+        var LETTER_DELAY = 58
+
+        if (!fontReady) {
+          var markFont = function () { fontReady = true }
+          document.fonts.ready.then(function () {
+            return document.fonts.load('500 160px "Fraunces Variable"')
+          }).then(markFont).catch(markFont)
+          window.setTimeout(markFont, 4000)
+        }
+
+        function clamp01(value) {
+          return value < 0 ? 0 : value > 1 ? 1 : value
+        }
+
+        function easeInOut(t) {
+          return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
+        }
+
+        function easeOut(t) {
+          return 1 - Math.pow(1 - t, 4)
+        }
+
+        function buildSlices() {
+          var letterIndex = 0
+          for (var w = 0; w < words.length; w += 1) {
+            var word = words[w]
+            var text = word.textContent
+            originals.push(text)
+            word.textContent = ''
+            for (var i = 0; i < text.length; i += 1) {
+              var ch = text.charAt(i)
+              var letter = document.createElement('span')
+              letter.className = 'opening-letter'
+              var sizer = document.createElement('span')
+              sizer.className = 'opening-sizer'
+              sizer.textContent = ch === ' ' ? '\u00a0' : ch
+              letter.appendChild(sizer)
+              if (ch !== ' ') {
+                for (var band = 0; band < 2; band += 1) {
+                  var mask = document.createElement('span')
+                  mask.className = 'opening-slice opening-slice-' + band
+                  var ink = document.createElement('span')
+                  ink.className = 'opening-ink'
+                  ink.textContent = ch
+                  mask.appendChild(ink)
+                  letter.appendChild(mask)
+                  var mag = (band === 0 ? 0.26 : 0.2) * (0.92 + (letterIndex % 3) * 0.06)
+                  slices.push({
+                    mask: mask,
+                    band: band,
+                    letterIndex: letterIndex,
+                    fromEm: (band === 0 ? -1 : 1) * mag,
+                    from: 0,
+                  })
+                }
+                letterIndex += 1
+              }
+              word.appendChild(letter)
+            }
+          }
+        }
+
+        function armSlices() {
+          var size = parseFloat(getComputedStyle(words[0]).fontSize) || 16
+          var letters = opening.querySelectorAll('.opening-letter')
+          var canvas = document.createElement('canvas')
+          var ctx = canvas.getContext('2d')
+          var probe = document.createElement('span')
+          probe.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline;overflow:hidden'
+          for (var n = 0; n < letters.length; n += 1) {
+            var sizer = letters[n].querySelector('.opening-sizer')
+            var masks = letters[n].querySelectorAll('.opening-slice')
+            if (!sizer || masks.length < 2) continue
+            letters[n].appendChild(probe)
+            var box = letters[n].getBoundingClientRect()
+            var baseline = probe.getBoundingClientRect().top - box.top
+            var font = getComputedStyle(sizer).font || (size + 'px "Fraunces Variable"')
+            ctx.font = font
+            var metrics = ctx.measureText(sizer.textContent || ' ')
+            var ascent = metrics.actualBoundingBoxAscent || size * 0.72
+            var descent = metrics.actualBoundingBoxDescent || size * 0.18
+            var glyphTop = baseline - ascent
+            var glyphHeight = ascent + descent
+            if (glyphHeight < 1) continue
+            var cut = Math.round(glyphHeight * 0.46)
+            var top = Math.round(glyphTop)
+            masks[0].style.top = top + 'px'
+            masks[0].style.height = (glyphHeight - cut + 1) + 'px'
+            masks[1].style.top = (top + cut) + 'px'
+            masks[1].style.height = (glyphHeight - cut + 1) + 'px'
+            var upper = masks[0].querySelector('.opening-ink')
+            var lower = masks[1].querySelector('.opening-ink')
+            if (upper) upper.style.transform = 'translate3d(0,' + (-top) + 'px,0)'
+            if (lower) lower.style.transform = 'translate3d(0,' + (-(top + cut)) + 'px,0)'
+          }
+          if (probe.parentNode) probe.parentNode.removeChild(probe)
+          for (var i = 0; i < slices.length; i += 1) slices[i].from = slices[i].fromEm * size
+        }
+
+        function placeSlices(elapsed) {
+          for (var i = 0; i < slices.length; i += 1) {
+            var slice = slices[i]
+            var progress = clamp01((elapsed - slice.letterIndex * LETTER_DELAY - slice.band * BAND_DELAY) / SLIDE)
+            var y = slice.from * (1 - easeInOut(progress))
+            slice.mask.style.transform = 'translate3d(0,' + y + 'px,0)'
+          }
+        }
+
+        function textBox(element) {
+          var range = document.createRange()
+          range.selectNodeContents(element)
+          return range.getBoundingClientRect()
+        }
+
+        function wordGlyphBox(word) {
+          var sizers = word.querySelectorAll('.opening-sizer')
+          if (!sizers.length) return textBox(word)
+          var left = Infinity
+          var right = -Infinity
+          var top = Infinity
+          var bottom = -Infinity
+          for (var i = 0; i < sizers.length; i += 1) {
+            var rect = textBox(sizers[i])
+            if (rect.width < 0.5 && rect.height < 0.5) continue
+            left = Math.min(left, rect.left)
+            right = Math.max(right, rect.right)
+            top = Math.min(top, rect.top)
+            bottom = Math.max(bottom, rect.bottom)
+          }
+          if (left === Infinity) return word.getBoundingClientRect()
+          return { left: left, top: top, width: right - left, height: bottom - top }
+        }
+
+        function clearNode(node) {
+          if (!node) return
+          node.style.transition = ''
+          node.style.opacity = ''
+          node.style.visibility = ''
+          node.style.transform = ''
+          node.style.willChange = ''
+        }
+
+        function fitTitle() {
+          if (fitted || !title) return
+          fitted = true
+          var max = Math.max(0, window.innerWidth - 48)
+          var width = title.getBoundingClientRect().width
+          if (width > max && width > 0) {
+            var size = parseFloat(getComputedStyle(title).fontSize)
+            title.style.fontSize = (size * max) / width + 'px'
+          }
+          lift0 = 0.42 * (parseFloat(getComputedStyle(words[0]).fontSize) || 16)
+        }
+
+        function kernedStops(word, text, trackingPx) {
+          var cs = getComputedStyle(word)
+          var probe = document.createElement('span')
+          probe.style.cssText = 'position:fixed;left:0;top:0;opacity:0;white-space:pre;pointer-events:none;'
+          probe.style.fontFamily = cs.fontFamily
+          probe.style.fontSize = cs.fontSize
+          probe.style.fontStyle = cs.fontStyle
+          probe.style.fontWeight = cs.fontWeight
+          probe.style.fontVariationSettings = cs.fontVariationSettings
+          probe.style.letterSpacing = trackingPx + 'px'
+          probe.style.lineHeight = cs.lineHeight
+          probe.textContent = text
+          document.body.appendChild(probe)
+          var probeBox = probe.getBoundingClientRect()
+          var node = probe.firstChild
+          var range = document.createRange()
+          var stops = []
+          for (var i = 0; i < text.length; i += 1) {
+            range.setStart(node, i)
+            range.setEnd(node, i + 1)
+            var rect = range.getBoundingClientRect()
+            stops.push(rect.left + rect.width / 2 - probeBox.left)
+          }
+          probe.remove()
+          return stops
+        }
+
+        function measure() {
+          var sample = document.querySelector('.headline-left > .line')
+          if (!sample) return false
+          var sampleStyle = getComputedStyle(sample)
+          if ((parseFloat(sampleStyle.fontSize) || 0) < 60) return false
+          fitTitle()
+          var openSize = parseFloat(getComputedStyle(words[0]).fontSize) || 1
+          var typeScale = (parseFloat(sampleStyle.fontSize) || openSize) / openSize
+          var tracking = (parseFloat(sampleStyle.letterSpacing) || 0) / typeScale
+          var targets = [].slice.call(document.querySelectorAll('.headline-left > .line')).slice(0, 3)
+          if (targets.length < 3) return false
+          var destSize = parseFloat(getComputedStyle(targets[0]).fontSize) || 0
+          if (destSize < 60) return false
+          var next = []
+          for (var n = 0; n < 3; n += 1) {
+            var word = words[n]
+            var box = word.getBoundingClientRect()
+            var letters = [].slice.call(word.querySelectorAll('.opening-letter'))
+            var stops = kernedStops(word, originals[n], tracking)
+            var items = []
+            var left = Infinity
+            var right = -Infinity
+            var top = Infinity
+            var bottom = -Infinity
+            if (stops.length === letters.length) {
+              for (var i = 0; i < letters.length; i += 1) {
+                var sizer = letters[i].querySelector('.opening-sizer')
+                var rect = sizer.getBoundingClientRect()
+                var dx = box.left + stops[i] - (rect.left + rect.width / 2)
+                items.push({ letter: letters[i], dx: dx })
+                left = Math.min(left, rect.left + dx)
+                right = Math.max(right, rect.right + dx)
+                top = Math.min(top, rect.top)
+                bottom = Math.max(bottom, rect.bottom)
+              }
+            }
+            var origin = left === Infinity ? wordGlyphBox(word) : { left: left, top: top, width: right - left, height: bottom - top }
+            var target = textBox(targets[n])
+            if (origin.width < 1 || target.width < 1 || box.width < 1 || box.height < 1) return false
+            var ox = ((origin.left + origin.width / 2 - box.left) / box.width) * 100
+            var oy = ((origin.top + origin.height / 2 - box.top) / box.height) * 100
+            word.style.transformOrigin = ox + '% ' + oy + '%'
+            word.style.willChange = 'transform'
+            next.push({
+              word: word,
+              letters: items,
+              dx: target.left + target.width / 2 - (origin.left + origin.width / 2),
+              dy: target.top + target.height / 2 - (origin.top + origin.height / 2),
+              scale: typeScale,
+            })
+          }
+          moves = next
+          chrome = [].slice.call(document.querySelectorAll('.nav-links, .note, .intro, .colophon, .headline-right'))
+          for (var c = 0; c < chrome.length; c += 1) {
+            chrome[c].style.transition = 'none'
+            chrome[c].style.opacity = '0'
+          }
+          return true
+        }
+
+        function lead(t) {
+          var u = t * t * (3 - 2 * t)
+          return 1 - Math.pow(1 - u, 2)
+        }
+
+        function pose(rise, travel) {
+          var lift = lift0 * (1 - rise)
+          var split = lead(travel)
+          var glide = easeInOut(travel)
+          for (var i = 0; i < moves.length; i += 1) {
+            var move = moves[i]
+            if (!glide && !split) {
+              move.word.style.transform = 'translate3d(0,' + lift + 'px,0)'
+            } else {
+              var scale = 1 + (move.scale - 1) * glide
+              move.word.style.transform = 'translate3d(' + (move.dx * glide) + 'px,' + (move.dy * split + lift) + 'px,0) scale(' + scale + ')'
+            }
+            var letters = move.letters
+            for (var k = 0; k < letters.length; k += 1) {
+              var item = letters[k]
+              item.letter.style.transform = glide ? 'translate3d(' + (item.dx * glide) + 'px,0,0)' : ''
+            }
+          }
+        }
+
+        function holdLift(rise) {
+          var lift = lift0 * (1 - rise)
+          for (var i = 0; i < words.length; i += 1) {
+            words[i].style.transform = 'translate3d(0,' + lift + 'px,0)'
+          }
+        }
+
+        function fadeChrome(value) {
+          if (!chrome) return
+          for (var i = 0; i < chrome.length; i += 1) {
+            chrome[i].style.visibility = value > 0.02 ? 'visible' : 'hidden'
+            chrome[i].style.opacity = String(value)
+          }
+        }
+
+        function done() {
+          window.__helioOpenDone = true
+          window.dispatchEvent(new Event('helio-open-done'))
+        }
+
+        function finish() {
+          if (finished) return
+          finished = true
+          if (raf) window.cancelAnimationFrame(raf)
+          if (moves) pose(1, 1)
+          root.classList.add('is-placed', 'is-settling')
+          if (opening.isConnected) opening.remove()
+          if (brand) brand.remove()
+          if (chrome) chrome.forEach(clearNode)
+          root.classList.remove('is-opening', 'is-armed', 'is-settling')
+          done()
+        }
+
+        window.__cancelOpening = function () {
+          if (finished) return
+          finished = true
+          if (raf) window.cancelAnimationFrame(raf)
+          if (opening.isConnected) opening.remove()
+          if (brand && brand.isConnected) brand.remove()
+          root.classList.remove('is-opening', 'is-armed', 'is-settling', 'is-placed')
+          if (!window.__helioOpenDone) done()
+        }
+
+        function frame(now) {
+          if (finished) return
+          if (!fontReady) {
+            raf = window.requestAnimationFrame(frame)
+            return
+          }
+          if (!riseFrom) {
+            fitTitle()
+            armSlices()
+            placeSlices(0)
+            riseFrom = now
+          }
+          var riseElapsed = now - riseFrom
+          var rise = easeOut(clamp01(riseElapsed / RISE))
+          if (!slicesSettled) {
+            if (riseElapsed >= RISE) {
+              placeSlices(RISE)
+              slicesSettled = true
+            } else {
+              placeSlices(riseElapsed)
+            }
+          }
+          if (slicesSettled && !moves) measure()
+          if (moves && rise >= 1 && !moveFrom) moveFrom = now
+          var travel = moveFrom ? easeInOut(clamp01((now - moveFrom) / MOVE)) : 0
+          if (moves) pose(rise, travel)
+          else holdLift(rise)
+          if (travel > 0.46) {
+            if (!settling) {
+              settling = true
+              root.classList.add('is-settling')
+            }
+            fadeChrome(easeOut(clamp01((travel - 0.46) / 0.54)))
+          }
+          if (moves && travel >= 1) {
+            finish()
+            return
+          }
+          raf = window.requestAnimationFrame(frame)
+        }
+
+        buildSlices()
+        armSlices()
+        placeSlices(0)
+        raf = window.requestAnimationFrame(frame)
+      })()
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

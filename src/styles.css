@@ -139,15 +139,33 @@ a { text-decoration: none; }
 }
 
 .headline-right {
-  font-size: clamp(2.7rem, 5.6vw, 6.7rem);
+  font-size: clamp(2.2rem, 4.45vw, 5.2rem);
   left: 0;
   top: 100%;
   margin-top: 0.06em;
+  line-height: 0.92;
   font-style: italic;
   font-variation-settings: "opsz" 144, "wght" 480, "SOFT" 20, "WONK" 0;
 }
 
 .line { display: block; white-space: nowrap; }
+
+.headline-left > .line.is-split { position: relative; }
+
+.line-sizer { visibility: hidden; }
+
+.glyph {
+  position: absolute;
+  top: 0;
+  display: inline-block;
+  white-space: pre;
+  pointer-events: none;
+}
+
+.headline-left > .line.is-tilting {
+  perspective: 920px;
+  transform-style: preserve-3d;
+}
 
 .stage canvas {
   position: absolute;
@@ -160,9 +178,11 @@ a { text-decoration: none; }
   background: transparent;
 }
 
-html[data-view="live"] .stage canvas {
+html[data-view="live"] .stage canvas { opacity: 1; }
+
+html.is-paper canvas.paper {
+  z-index: 0;
   opacity: 1;
-  transition: opacity 700ms ease;
 }
 
 .status {
@@ -194,9 +214,10 @@ html[data-view="fallback"] .status { display: block; }
   overflow: visible;
 }
 
-.leaders line {
+.leaders path {
   stroke: var(--line);
   stroke-width: 1;
+  fill: none;
 }
 
 html:not([data-view="live"]) .leaders { visibility: hidden; }
@@ -239,9 +260,9 @@ html:not([data-view="live"]) .leaders { visibility: hidden; }
   flex: none;
 }
 
-.note-latency { top: 19vh; right: 8.5vw; }
-.note-facets { top: 70vh; right: 7.5vw; }
-.note-light { top: 44.5vh; right: 7.5vw; }
+.note-latency { top: 19vh; right: 10.3vw; }
+.note-facets { top: 70vh; right: 9.3vw; }
+.note-light { top: 44.5vh; right: 9.3vw; }
 
 .intro {
   position: absolute;
@@ -371,7 +392,7 @@ html[data-view="fallback"] .leaders {
 
 @media (max-width: 1180px) {
   .headline-left { font-size: clamp(8.4rem, 20vw, 16rem); }
-  .headline-right { font-size: clamp(3.1rem, 7.4vw, 5.9rem); }
+  .headline-right { font-size: clamp(2.2rem, 5.8vw, 4.6rem); }
 }
 
 @media (max-width: 980px) {
@@ -384,7 +405,7 @@ html[data-view="fallback"] .leaders {
 @media (max-height: 760px) {
   .headline-left { top: 20vh; }
   .headline-left { font-size: clamp(7.2rem, 18vh, 12.8rem); }
-  .headline-right { font-size: clamp(2.7rem, 6.6vh, 4.7rem); }
+  .headline-right { font-size: clamp(2rem, 5.2vh, 3.8rem); }
   .intro p { font-size: 15px; }
   .note-latency { top: 16vh; }
 }
@@ -393,7 +414,7 @@ html[data-view="fallback"] .leaders {
   .nav { padding: 16px 18px 0; }
   .headline-left { left: 16px; top: 20vh; }
   .headline-left { font-size: clamp(6.4rem, 34vw, 9.2rem); }
-  .headline-right { font-size: clamp(2.4rem, 12.5vw, 3.4rem); }
+  .headline-right { font-size: clamp(1.7rem, 8.2vw, 2.6rem); }
   .intro, .colophon { width: auto; }
   .colophon {
     left: auto;
@@ -412,3 +433,74 @@ html[data-view="fallback"] .leaders {
   .compass { display: none; }
   .actions { flex-direction: column; align-items: flex-start; gap: 12px; }
 }
+
+.opening {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.opening-title {
+  display: flex;
+  align-items: baseline;
+  gap: 0.26em;
+  margin: 0;
+  color: var(--ivory);
+  font-weight: 500;
+  font-family: var(--serif);
+  font-variation-settings: var(--display);
+  font-size: clamp(2.7rem, 9vw, 10rem);
+  letter-spacing: 0;
+  line-height: 0.72;
+  white-space: nowrap;
+}
+
+.opening-word {
+  position: relative;
+  display: inline-block;
+  flex: 0 0 auto;
+  line-height: 0.72;
+}
+
+html.is-opening:not(.is-placed) .brand { visibility: hidden; }
+
+html.is-opening:not(.is-placed) .headline-left > .line { opacity: 0; }
+
+html.is-opening:not(.is-settling) .headline-right { opacity: 0; }
+
+html.is-opening.is-settling .headline-right { opacity: 1; }
+
+html.is-opening:not(.is-settling) .nav-links,
+html.is-opening:not(.is-settling) .note,
+html.is-opening:not(.is-settling) .intro,
+html.is-opening:not(.is-settling) .colophon {
+  opacity: 0;
+  visibility: hidden;
+}
+
+html.is-opening.is-settling .nav-links,
+html.is-opening.is-settling .note,
+html.is-opening.is-settling .intro,
+html.is-opening.is-settling .colophon {
+  opacity: 1;
+  visibility: visible;
+}
+
+html.is-opening .status { display: none; }
+
+html.is-opening .stage canvas,
+html.is-cast .stage canvas {
+  transition: none;
+}
+
+html.is-opening:not(.is-cast) .stage canvas { opacity: 0; }
+
+html.is-cast .stage canvas { opacity: 1; }
+
+html.is-opening .leaders { transition: none; }
+
+html.is-opening:not(.is-cast) .leaders { opacity: 0; }

@@ -1,4 +1,7 @@
-import { useEffect, useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
+import { playOpening } from './opening.js'
+import { mountLetters } from './letters.js'
+import { mountPaper } from './paper.js'
 
 function Mark() {
   const rays = []
@@ -68,44 +71,84 @@ export default function App() {
   const headingRef = useRef(null)
   const pitchRef = useRef(null)
   const statusRef = useRef(null)
-  const facetsRef = useRef(null)
-  const lightRef = useRef(null)
-  const latencyRef = useRef(null)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const cancelOpening = playOpening()
+    const cancelLetters = mountLetters()
+    const cancelPaper = mountPaper()
     const root = document.documentElement
-    if (!hasWebGL2()) {
-      root.dataset.view = 'fallback'
-      if (statusRef.current) statusRef.current.textContent = 'This cast needs WebGL'
-      return undefined
-    }
-
-    root.dataset.view = 'loading'
     let dispose = () => {}
     let cancelled = false
+    let safety = 0
     const abort = new AbortController()
 
-    ;(async () => {
-      const { mountSculpture } = await import('./three/sculpture.js')
-      if (cancelled) return
-      const needle = document.querySelector('[data-needle]')
-      const api = mountSculpture({
-        canvas: canvasRef.current,
-        heading: headingRef.current,
-        pitch: pitchRef.current,
-        needle,
-        leaders: leadersRef.current,
-        status: statusRef.current,
-        facets: facetsRef.current,
-        light: lightRef.current,
-        latency: latencyRef.current,
-        signal: abort.signal,
-      })
-      dispose = () => api.dispose()
-    })()
+    const fadeSurface = (element) => {
+      if (!element) return
+      element.style.transition = 'none'
+      element.style.opacity = '0'
+      const started = performance.now()
+      const step = (now) => {
+        const progress = Math.min(1, (now - started) / 900)
+        const eased = 1 - (1 - progress) ** 3
+        element.style.opacity = String(eased)
+        if (progress < 1) requestAnimationFrame(step)
+      }
+      requestAnimationFrame(step)
+    }
+
+    const watch = new MutationObserver(() => {
+      if (root.dataset.view !== 'live') return
+      watch.disconnect()
+      fadeSurface(canvasRef.current)
+      fadeSurface(leadersRef.current)
+    })
+    watch.observe(root, { attributes: true, attributeFilter: ['data-view'] })
+
+    const startSculpture = () => {
+      if (cancelled || startSculpture.ran) return
+      startSculpture.ran = true
+      window.clearTimeout(safety)
+      if (!hasWebGL2()) {
+        root.dataset.view = 'fallback'
+        if (statusRef.current) statusRef.current.textContent = 'This cast needs WebGL'
+        return
+      }
+      root.dataset.view = 'loading'
+      ;(async () => {
+        const { mountSculpture } = await import('./three/sculpture.js')
+        if (cancelled) return
+        const needle = document.querySelector('[data-needle]')
+        const api = mountSculpture({
+          canvas: canvasRef.current,
+          heading: headingRef.current,
+          pitch: pitchRef.current,
+          needle,
+          leaders: leadersRef.current,
+          status: statusRef.current,
+          facets: null,
+          light: null,
+          latency: null,
+          signal: abort.signal,
+        })
+        dispose = () => api.dispose()
+      })()
+    }
+
+    if (window.__helioOpenDone || !root.classList.contains('is-opening')) {
+      startSculpture()
+    } else {
+      window.addEventListener('helio-open-done', startSculpture, { once: true })
+      safety = window.setTimeout(startSculpture, 9000)
+    }
 
     return () => {
+      cancelOpening()
+      cancelLetters()
+      cancelPaper()
       cancelled = true
+      watch.disconnect()
+      window.removeEventListener('helio-open-done', startSculpture)
+      window.clearTimeout(safety)
       abort.abort()
       dispose()
     }
@@ -132,13 +175,15 @@ export default function App() {
         </nav>
       </header>
 
-      <h1 className="headline">
+      <h1 className="headline" aria-label="New ways to see. We solve the practical problems of visual culture">
         <span className="headline-left">
           <span className="line">New</span>
           <span className="line">ways</span>
           <span className="line">to see</span>
           <span className="headline-right">
-            <span className="line">visual culture</span>
+            <span className="line">We solve the</span>
+            <span className="line">practical problems</span>
+            <span className="line">of visual culture</span>
           </span>
         </span>
       </h1>
@@ -148,32 +193,29 @@ export default function App() {
       <p className="status" ref={statusRef}>Opening the archive</p>
 
       <svg className="leaders" ref={leadersRef} aria-hidden="true">
-        <line data-anchor="temple" />
-        <line data-anchor="chest" />
-        <line data-anchor="shoulder" />
+        <path data-anchor="temple" fill="none" />
+        <path data-anchor="chest" fill="none" />
+        <path data-anchor="shoulder" fill="none" />
       </svg>
 
       <aside className="note note-latency" data-anchor="temple">
         <i className="sq" />
         <div>
-          <strong ref={latencyRef}>0.4 s</strong>
-          <span>Gaze latency</span>
+          <strong>Design</strong>
         </div>
       </aside>
 
       <aside className="note note-facets" data-anchor="chest">
         <i className="sq" />
         <div>
-          <strong ref={facetsRef}>691,324</strong>
-          <span>Cast facets</span>
+          <strong>Digital experiences</strong>
         </div>
       </aside>
 
       <aside className="note note-light" data-anchor="shoulder">
         <i className="sq" />
         <div>
-          <strong ref={lightRef}>39°</strong>
-          <span>Key light</span>
+          <strong>Photography</strong>
         </div>
       </aside>
 

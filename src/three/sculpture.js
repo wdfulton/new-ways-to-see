@@ -3,6 +3,8 @@ import { STLLoader } from 'three/addons/loaders/STLLoader.js'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { ARCHIVE_FACETS, params } from './params.js'
 import { createHalftoneMaterial, keyLightElevation } from './halftone.js'
+import { takeCast } from './prepare.js'
+import { bindLeaders, moveLeader, releaseLeaders } from '../strings.js'
 
 const DEG = Math.PI / 180
 const MAX_YAW = params.maxYaw * DEG
@@ -111,20 +113,17 @@ export function mountSculpture({
 
   function updateLeaders() {
     if (!leaders) return
-    leaders.querySelectorAll('line[data-anchor]').forEach((line) => {
-      const name = line.dataset.anchor
+    leaders.querySelectorAll('path[data-anchor]').forEach((path) => {
+      const name = path.dataset.anchor
       const start = labelPoints[name]
       const anchor = anchors[name]
       const end = anchor ? project(anchor) : null
       if (!start || !end) {
-        line.setAttribute('visibility', 'hidden')
+        path.setAttribute('visibility', 'hidden')
         return
       }
-      line.setAttribute('visibility', 'visible')
-      line.setAttribute('x1', start.x.toFixed(1))
-      line.setAttribute('y1', start.y.toFixed(1))
-      line.setAttribute('x2', end.x.toFixed(1))
-      line.setAttribute('y2', end.y.toFixed(1))
+      path.setAttribute('visibility', 'visible')
+      moveLeader(name, start.x, start.y, end.x, end.y)
     })
   }
 
@@ -268,7 +267,23 @@ export function mountSculpture({
     kick()
   }
 
-  async function load() {
+  function adoptCast(prepared) {
+    const cast = new THREE.BufferGeometry()
+    cast.setAttribute('position', new THREE.BufferAttribute(prepared.position, 3))
+    cast.setAttribute('normal', new THREE.BufferAttribute(prepared.normal, 3))
+    if (prepared.index) cast.setIndex(new THREE.BufferAttribute(prepared.index, 1))
+    cast.boundingBox = new THREE.Box3(
+      new THREE.Vector3().fromArray(prepared.box.min),
+      new THREE.Vector3().fromArray(prepared.box.max),
+    )
+    cast.boundingSphere = new THREE.Sphere(
+      new THREE.Vector3().fromArray(prepared.sphere.center),
+      prepared.sphere.radius,
+    )
+    return cast
+  }
+
+  async function readArchive() {
     setStatus('Opening the archive')
     const response = await fetch('/aphrodite.stl', { signal })
     if (!response.ok) throw new Error('missing')
@@ -324,6 +339,17 @@ export function mountSculpture({
     geometry.computeVertexNormals()
     geometry.computeBoundingBox()
     geometry.computeBoundingSphere()
+  }
+
+  async function load() {
+    const prepared = await takeCast()
+    if (disposed) return
+    if (prepared?.position && prepared?.normal && prepared?.box && prepared?.sphere) {
+      geometry = adoptCast(prepared)
+    } else {
+      await readArchive()
+    }
+    if (disposed || !geometry) return
 
     const size = geometry.boundingBox.getSize(new THREE.Vector3())
     const plate = createHalftoneMaterial()
@@ -396,6 +422,7 @@ export function mountSculpture({
   renderer.toneMapping = THREE.NoToneMapping
   renderer.autoClear = true
 
+  bindLeaders(leaders)
   window.addEventListener('resize', onResize)
   document.addEventListener('visibilitychange', onVisibility)
   window.addEventListener('pointermove', onMove, { passive: true, capture: true })
@@ -427,6 +454,7 @@ export function mountSculpture({
       material?.dispose()
       bayer?.dispose()
       renderer?.dispose()
+      releaseLeaders()
       if (import.meta.env.DEV && window.__helio) delete window.__helio
     },
   }
