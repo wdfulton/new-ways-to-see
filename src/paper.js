@@ -1,13 +1,16 @@
-const KERNEL = 92
+const KERNEL = 73
 const CEIL = 168
-const COLS = 176
+const INV_CEIL = 1 / CEIL
+const COLS = 140
 const GAIN = 1.125
-const REST = 0.08
+const REST = 0.1
+const FADE = 6300
+const LINGER = 9600
+const LAG = 120
 
 export function mountPaper() {
   const flag = new URLSearchParams(window.location.search).get('paper')
   if (flag === '0' || flag === 'off') return () => {}
-  if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return () => {}
 
   arm()
   return () => {
@@ -21,17 +24,23 @@ let field
 let fieldCtx
 let exp
 let peak
+let mix
 let image
 let cols
 let rows
 let kernel
 let grain
+let tile
 let pattern
+let active
+let mark
+let count = 0
 let raf = 0
 let last = 0
-let pointer = { x: 0, y: 0, on: false }
-let lastMove = 0
-let stamped = { x: 0, y: 0, ready: false }
+let touchId = -1
+let bounds = { left: 0, top: 0, width: 1, height: 1 }
+let pointer = { x: 0, y: 0, live: false }
+let brush = { x: 0, y: 0, ready: false, join: false, snap: false }
 let resizeObserver
 
 function arm() {
@@ -40,6 +49,7 @@ function arm() {
   document.documentElement.classList.add('is-paper')
   kernel = makeKernel(KERNEL)
   grain = makeGrain(4096)
+  tile = grainTile(grain)
 
   canvas = document.createElement('canvas')
   canvas.className = 'paper'
@@ -50,11 +60,11 @@ function arm() {
   field = document.createElement('canvas')
   fieldCtx = field.getContext('2d', { alpha: true })
 
-  const tile = grainTile(grain)
-  pattern = view.createPattern(tile, 'repeat')
-
   fit()
+  window.addEventListener('pointerdown', onDown, { passive: true })
   window.addEventListener('pointermove', onMove, { passive: true })
+  window.addEventListener('pointerup', onUp, { passive: true })
+  window.addEventListener('pointercancel', onUp, { passive: true })
   document.addEventListener('pointerout', onLeave)
   window.addEventListener('resize', fit)
   resizeObserver = new ResizeObserver(fit)
@@ -64,18 +74,24 @@ function arm() {
 function disarm() {
   if (raf) cancelAnimationFrame(raf)
   raf = 0
+  window.removeEventListener('pointerdown', onDown)
   window.removeEventListener('pointermove', onMove)
+  window.removeEventListener('pointerup', onUp)
+  window.removeEventListener('pointercancel', onUp)
   document.removeEventListener('pointerout', onLeave)
   window.removeEventListener('resize', fit)
   resizeObserver?.disconnect()
   canvas?.remove()
   document.documentElement.classList.remove('is-paper')
   canvas = null
+  count = 0
+  touchId = -1
 }
 
 function fit() {
   if (!canvas || !view) return
   const rect = canvas.parentElement.getBoundingClientRect()
+  bounds = rect
   const width = Math.max(1, Math.round(rect.width))
   const height = Math.max(1, Math.round(rect.height))
   const viewW = Math.min(760, Math.max(320, Math.round(width * 0.46)))
@@ -83,36 +99,84 @@ function fit() {
   if (canvas.width !== viewW || canvas.height !== viewH) {
     canvas.width = viewW
     canvas.height = viewH
-    pattern = view.createPattern(grainTile(grain), 'repeat')
+    view.imageSmoothingEnabled = true
+    pattern = view.createPattern(tile, 'repeat')
   }
   const nextCols = COLS
-  const nextRows = Math.max(48, Math.round(nextCols * (height / width)))
+  const nextRows = Math.max(40, Math.round(nextCols * (height / width)))
   if (nextCols !== cols || nextRows !== rows) {
     cols = nextCols
     rows = nextRows
-    exp = new Float32Array(cols * rows)
-    peak = new Float32Array(cols * rows)
+    const cells = cols * rows
+    exp = new Float32Array(cells)
+    peak = new Float32Array(cells)
+    mix = new Float32Array(cells)
+    active = new Int32Array(cells)
+    mark = new Uint8Array(cells)
+    count = 0
+    for (let i = 0; i < cells; i += 1) {
+      const speck = grain[(i * 17) & 4095] / 255
+      mix[i] = (0.92 + speck * 0.14) * GAIN
+    }
     field.width = cols
     field.height = rows
     image = fieldCtx.createImageData(cols, rows)
-    stamped.ready = false
+    brush.ready = false
+    brush.join = false
+    brush.snap = false
   }
 }
 
-function onMove(event) {
-  if (!canvas || (event.pointerType && event.pointerType !== 'mouse' && event.pointerType !== 'pen')) return
-  const rect = canvas.getBoundingClientRect()
-  pointer.x = ((event.clientX - rect.left) / rect.width) * cols
-  pointer.y = ((event.clientY - rect.top) / rect.height) * rows
-  pointer.on = true
-  lastMove = performance.now()
+function interactive(target) {
+  return !!(target && target.closest && target.closest('a, button, input, textarea, select, label, summary'))
+}
+
+function place(event, snap) {
+  const width = bounds.width || 1
+  const height = bounds.height || 1
+  pointer.x = ((event.clientX - bounds.left) / width) * cols
+  pointer.y = ((event.clientY - bounds.top) / height) * rows
+  pointer.live = true
+  if (snap || !brush.ready) {
+    brush.x = pointer.x
+    brush.y = pointer.y
+    brush.ready = true
+    brush.snap = true
+  }
+}
+
+function onDown(event) {
+  if (!canvas || event.pointerType !== 'touch') return
+  if (touchId !== -1) return
+  if (interactive(event.target)) return
+  touchId = event.pointerId
+  place(event, true)
+  brush.join = true
   wake()
+}
+
+function onMove(event) {
+  if (!canvas) return
+  const type = event.pointerType
+  if (type === 'touch') {
+    if (event.pointerId !== touchId) return
+  } else if (type && type !== 'mouse' && type !== 'pen') {
+    return
+  }
+  place(event, !brush.join)
+  brush.join = true
+  wake()
+}
+
+function onUp(event) {
+  if (event.pointerType !== 'touch' || event.pointerId !== touchId) return
+  touchId = -1
+  brush.join = false
 }
 
 function onLeave(event) {
   if (event.relatedTarget) return
-  pointer.on = false
-  stamped.ready = false
+  brush.join = false
 }
 
 function wake() {
@@ -134,47 +198,85 @@ function tick() {
   const dt = Math.min(48, Math.max(0, now - last))
   last = now
 
-  const held = pointer.on && now - lastMove < 80
-  if (held) expose(pointer.x, pointer.y, dt)
-
+  const moving = follow(dt)
+  const decay = Math.exp(-dt / FADE)
+  const linger = Math.exp(-dt / LINGER)
   let fading = false
-  const decay = Math.exp(-dt / 2100)
-  const linger = Math.exp(-dt / 3200)
-  for (let i = 0; i < exp.length; i += 1) {
-    const v = exp[i]
-    const base = peak[i] * REST
-    if (v <= base) continue
-    const rate = grain[i & 4095] > 168 ? linger : decay
-    let next = base + (v - base) * rate
-    if (next - base < 0.45) next = base
-    else fading = true
-    exp[i] = next
-  }
+  let n = count
+  let minX = cols
+  let minY = rows
+  let maxX = -1
+  let maxY = -1
+  const data = image.data
 
-  paint()
-  raf = fading || held ? requestAnimationFrame(tick) : 0
+  for (let a = 0; a < n; ) {
+    const i = active[a]
+    const top = peak[i]
+    const base = top * REST
+    let value = exp[i]
+    if (value > base) {
+      const rate = grain[i & 4095] > 168 ? linger : decay
+      let next = base + (value - base) * rate
+      if (next - base < 0.35) next = base
+      else fading = true
+      value = next
+      exp[i] = value
+    }
+    write(data, i, value, top)
+    const x = i - ((i / cols) | 0) * cols
+    const y = (i / cols) | 0
+    if (x < minX) minX = x
+    if (y < minY) minY = y
+    if (x > maxX) maxX = x
+    if (y > maxY) maxY = y
+    if (value <= base) {
+      n -= 1
+      active[a] = active[n]
+      mark[i] = 0
+    } else {
+      a += 1
+    }
+  }
+  count = n
+
+  if (maxX >= minX) {
+    fieldCtx.putImageData(image, 0, 0, minX, minY, maxX - minX + 1, maxY - minY + 1)
+    blit()
+  }
+  raf = moving || fading ? requestAnimationFrame(tick) : 0
 }
 
-function expose(x, y, dt) {
-  const amount = 7.5 * (dt / 16)
-  if (!stamped.ready) {
-    stamp(x, y, amount)
-    stamped.x = x
-    stamped.y = y
-    stamped.ready = true
-    return
+function follow(dt) {
+  if (!pointer.live || !brush.ready) return false
+  if (brush.snap) {
+    brush.snap = false
+    stamp(brush.x, brush.y, 7.5 * (dt / 16))
+    return true
   }
-  const dx = x - stamped.x
-  const dy = y - stamped.y
+  const dx = pointer.x - brush.x
+  const dy = pointer.y - brush.y
+  const dist = Math.hypot(dx, dy)
+  if (dist < 0.18) return false
+  const t = 1 - Math.exp(-dt / LAG)
+  const x = brush.x + dx * t
+  const y = brush.y + dy * t
+  stroke(brush.x, brush.y, x, y, dt)
+  brush.x = x
+  brush.y = y
+  return true
+}
+
+function stroke(x0, y0, x1, y1, dt) {
+  const dx = x1 - x0
+  const dy = y1 - y0
   const dist = Math.hypot(dx, dy)
   const steps = Math.max(1, Math.ceil(dist / 2.2))
+  const share = 7.5 * (dt / 16) * Math.min(1, 4 / steps)
   for (let i = 1; i <= steps; i += 1) {
     const t = i / steps
-    const drift = Math.sin((stamped.x + stamped.y + i) * 0.7) * 0.35
-    stamp(stamped.x + dx * t + drift, stamped.y + dy * t - drift * 0.6, amount * Math.min(1, 4 / steps))
+    const drift = Math.sin((x0 + y0 + i) * 0.7) * 0.35
+    stamp(x0 + dx * t + drift, y0 + dy * t - drift * 0.6, share)
   }
-  stamped.x = x
-  stamped.y = y
 }
 
 function stamp(x, y, amount) {
@@ -196,58 +298,63 @@ function stamp(x, y, amount) {
       const capped = next > CEIL ? CEIL : next
       exp[i] = capped
       if (capped > peak[i]) peak[i] = capped
+      if (mark[i] === 0) {
+        mark[i] = 1
+        active[count] = i
+        count += 1
+      }
     }
   }
 }
 
-function paint() {
-  const data = image.data
-  for (let i = 0; i < exp.length; i += 1) {
-    const e = exp[i]
-    const p = i * 4
-    if (e < 0.8) {
-      data[p + 3] = 0
-      continue
-    }
-    const speck = grain[(i * 17) & 4095] / 255
-    const mix = (0.92 + speck * 0.14) * GAIN
-    const toneOf = (value) => Math.min(1, (value / CEIL) * mix)
-    const toneLive = toneOf(e)
-    let tone = toneLive
-    let alpha = Math.min(232, 58 + toneLive * 156)
-    const top = peak[i]
-    if (top > e + 0.2) {
-      const toneFull = toneOf(top)
-      const alphaFull = Math.min(232, 58 + toneFull * 156)
-      const span = top * (1 - REST)
-      const fade = span > 0 ? Math.min(1, Math.max(0, (e - top * REST) / span)) : 0
-      const wake = fade * fade * fade
-      tone = toneFull + (toneLive - toneFull) * wake
-      alpha = alphaFull * REST + (alpha - alphaFull * REST) * wake
-    }
-    data[p] = 36 + tone * 74
-    data[p + 1] = 32 + tone * 62
-    data[p + 2] = 26 + tone * 46
-    data[p + 3] = alpha
+function write(data, i, value, top) {
+  const p = i * 4
+  if (value < 0.8) {
+    data[p + 3] = 0
+    return
   }
-  fieldCtx.putImageData(image, 0, 0)
+  const scale = mix[i]
+  const liveRaw = value * scale * INV_CEIL
+  const toneLive = liveRaw > 1 ? 1 : liveRaw
+  let tone = toneLive
+  let alpha = 58 + toneLive * 156
+  if (alpha > 232) alpha = 232
+  if (top > value + 0.2) {
+    const fullRaw = top * scale * INV_CEIL
+    const toneFull = fullRaw > 1 ? 1 : fullRaw
+    let alphaFull = 58 + toneFull * 156
+    if (alphaFull > 232) alphaFull = 232
+    const span = top * (1 - REST)
+    let fade = span > 0 ? (value - top * REST) / span : 0
+    if (fade < 0) fade = 0
+    else if (fade > 1) fade = 1
+    tone = toneFull + (toneLive - toneFull) * fade
+    alpha = alphaFull * REST + (alpha - alphaFull * REST) * fade
+  }
+  alpha *= 0.85
+  data[p] = 35 + tone * 66
+  data[p + 1] = 33 + tone * 60
+  data[p + 2] = 30 + tone * 54
+  data[p + 3] = alpha
+}
+
+function blit() {
   view.clearRect(0, 0, canvas.width, canvas.height)
   view.imageSmoothingEnabled = true
   view.drawImage(field, 0, 0, canvas.width, canvas.height)
-  if (pattern) {
-    view.globalCompositeOperation = 'source-atop'
-    view.globalAlpha = 0.46
-    view.fillStyle = pattern
-    view.fillRect(0, 0, canvas.width, canvas.height)
-    view.globalAlpha = 1
-    view.globalCompositeOperation = 'source-over'
-  }
+  if (!pattern) return
+  view.globalCompositeOperation = 'source-atop'
+  view.globalAlpha = 0.46
+  view.fillStyle = pattern
+  view.fillRect(0, 0, canvas.width, canvas.height)
+  view.globalAlpha = 1
+  view.globalCompositeOperation = 'source-over'
 }
 
 function makeKernel(size) {
   const k = new Float32Array(size * size)
   const c = (size - 1) / 2
-  let peak = 0
+  let peakValue = 0
   for (let y = 0; y < size; y += 1) {
     for (let x = 0; x < size; x += 1) {
       const dx = (x - c) / c
@@ -259,11 +366,11 @@ function makeKernel(size) {
       const n = 0.78 + hash(x, y) * 0.34
       const v = (broad + lobe + wisp) * edge * edge * n
       k[y * size + x] = v
-      if (v > peak) peak = v
+      if (v > peakValue) peakValue = v
     }
   }
-  if (peak > 0) {
-    for (let i = 0; i < k.length; i += 1) k[i] /= peak
+  if (peakValue > 0) {
+    for (let i = 0; i < k.length; i += 1) k[i] /= peakValue
   }
   return k
 }
@@ -279,10 +386,10 @@ function makeGrain(length) {
 }
 
 function grainTile(source) {
-  const tile = document.createElement('canvas')
-  tile.width = 128
-  tile.height = 128
-  const ctx = tile.getContext('2d')
+  const grainCanvas = document.createElement('canvas')
+  grainCanvas.width = 128
+  grainCanvas.height = 128
+  const ctx = grainCanvas.getContext('2d')
   const pixels = ctx.createImageData(128, 128)
   const data = pixels.data
   for (let i = 0; i < 128 * 128; i += 1) {
@@ -295,7 +402,7 @@ function grainTile(source) {
     data[p + 3] = 34 + (n & 55)
   }
   ctx.putImageData(pixels, 0, 0)
-  return tile
+  return grainCanvas
 }
 
 function hash(x, y) {

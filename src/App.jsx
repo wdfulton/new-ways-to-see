@@ -54,18 +54,6 @@ function Dial() {
   )
 }
 
-function hasWebGL2() {
-  try {
-    const canvas = document.createElement('canvas')
-    const gl = canvas.getContext('webgl2')
-    if (!gl) return false
-    gl.getExtension('WEBGL_lose_context')?.loseContext()
-    return true
-  } catch {
-    return false
-  }
-}
-
 export default function App() {
   const canvasRef = useRef(null)
   const leadersRef = useRef(null)
@@ -110,11 +98,6 @@ export default function App() {
       if (cancelled || startSculpture.ran) return
       startSculpture.ran = true
       window.clearTimeout(safety)
-      if (!hasWebGL2()) {
-        root.dataset.view = 'fallback'
-        if (statusRef.current) statusRef.current.textContent = 'This cast needs WebGL'
-        return
-      }
       root.dataset.view = 'loading'
       ;(async () => {
         const { mountSculpture } = await import('./three/sculpture.js')

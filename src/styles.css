@@ -64,6 +64,7 @@ a { text-decoration: none; }
   overflow: hidden;
   background: #000;
   font-variation-settings: var(--text);
+  touch-action: manipulation;
 }
 
 .nav {
