@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 
-const STROKE = 0.85
+const STROKE = 1.02
 const PERSPECTIVE = 920
 
 const cover = document.createElement('canvas')
@@ -55,7 +55,7 @@ export function syncOutline(renderer, uniforms) {
     ctx.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
     if ('fontVariationSettings' in ctx) ctx.fontVariationSettings = style.fontVariationSettings
     const lineWidth = STROKE * ((scaleX + scaleY) * 0.5)
-    ctx.lineWidth = Math.max(0.75 * scaleX, Math.min(lineWidth, 1 * scaleX))
+    ctx.lineWidth = Math.max(0.75 * scaleX, Math.min(lineWidth, STROKE * scaleX))
     const line = glyph.parentElement
     const lineBox = line.getBoundingClientRect()
     const left = parseFloat(glyph.style.left) || 0
