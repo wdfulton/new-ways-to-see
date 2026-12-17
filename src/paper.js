@@ -360,9 +360,9 @@ function write(data, i, value, top) {
   }
   alpha *= 0.85
   if (phone && useTouch) alpha *= 1.05
-  data[p] = 35 + tone * 66
-  data[p + 1] = 33 + tone * 60
-  data[p + 2] = 30 + tone * 54
+  data[p] = 176 - tone * 28
+  data[p + 1] = 166 - tone * 30
+  data[p + 2] = 150 - tone * 32
   data[p + 3] = alpha
 }
 
@@ -449,9 +449,9 @@ function grainTile(source) {
     const n = source[i & (source.length - 1)]
     const p = i * 4
     const light = n > 150
-    data[p] = light ? 214 : 24
-    data[p + 1] = light ? 204 : 20
-    data[p + 2] = light ? 184 : 16
+    data[p] = light ? 228 : 96
+    data[p + 1] = light ? 216 : 86
+    data[p + 2] = light ? 196 : 72
     data[p + 3] = 34 + (n & 55)
   }
   ctx.putImageData(pixels, 0, 0)

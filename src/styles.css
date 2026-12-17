@@ -1,15 +1,16 @@
 :root {
   --ivory: #f3ead7;
-  --ivory-dim: rgba(243, 234, 215, 0.62);
-  --ivory-faint: rgba(243, 234, 215, 0.42);
-  --line: rgba(243, 234, 215, 0.48);
+  --ink: #1c1916;
+  --ivory-dim: rgba(28, 25, 22, 0.58);
+  --ivory-faint: rgba(28, 25, 22, 0.4);
+  --line: rgba(28, 25, 22, 0.42);
   --acid: #dce86a;
   --serif: "Fraunces Variable", Palatino, "Palatino Linotype", "Times New Roman", serif;
   --mono: "DM Mono", ui-monospace, "Cascadia Mono", monospace;
   --text: "opsz" 16, "wght" 460, "SOFT" 24, "WONK" 0;
   --display: "opsz" 144, "wght" 500, "SOFT" 8, "WONK" 0;
-  color: var(--ivory);
-  background: #000;
+  color: var(--ink);
+  background: var(--ivory);
   font-family: var(--serif);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -21,17 +22,17 @@
 html, body, #root {
   margin: 0;
   height: 100%;
-  background: #000;
+  background: var(--ivory);
 }
 
 body {
-  color: var(--ivory);
+  color: var(--ink);
   overflow: hidden;
 }
 
 ::selection {
-  background: var(--ivory);
-  color: #000;
+  background: var(--ink);
+  color: var(--ivory);
 }
 
 button, a {
@@ -42,7 +43,7 @@ button, a {
 a { text-decoration: none; }
 
 :focus-visible {
-  outline: 1px solid var(--ivory);
+  outline: 1px solid var(--ink);
   outline-offset: 3px;
 }
 
@@ -62,7 +63,7 @@ a { text-decoration: none; }
   position: relative;
   height: 100dvh;
   overflow: hidden;
-  background: #000;
+  background: var(--ivory);
   font-variation-settings: var(--text);
   touch-action: manipulation;
 }
@@ -299,8 +300,8 @@ html:not([data-view="live"]) .leaders { visibility: hidden; }
 .cta {
   appearance: none;
   border: 0;
-  background: var(--ivory);
-  color: #000;
+  background: var(--ink);
+  color: var(--ivory);
   border-radius: 999px;
   padding: 11px 18px 12px 20px;
   cursor: pointer;
@@ -336,7 +337,7 @@ html:not([data-view="live"]) .leaders { visibility: hidden; }
 .dial {
   width: 78px;
   height: 78px;
-  color: var(--ivory);
+  color: var(--ink);
 }
 
 .dial-ring {
@@ -449,7 +450,7 @@ html[data-view="fallback"] .leaders {
   align-items: baseline;
   gap: 0.26em;
   margin: 0;
-  color: var(--ivory);
+  color: var(--ink);
   font-weight: 500;
   font-family: var(--serif);
   font-variation-settings: var(--display);
